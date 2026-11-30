@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -24,7 +24,13 @@ export default function ScannerScreen({ navigation }: Props) {
     const { isDarkMode } = useTheme();
     const [permission, requestPermission] = useCameraPermissions();
     const [scanned, setScanned] = useState<boolean>(false);
+    const scannedRef = useRef<boolean>(false);
     const [torch, setTorch] = useState<boolean>(false);
+
+    const barcodeSettings = useMemo(
+        () => ({ barcodeTypes: ['qr'] as any }),
+        []
+    );
 
     // Animación de la línea de escaneo
     const scanLine = useRef(new Animated.Value(0)).current;
@@ -50,12 +56,13 @@ export default function ScannerScreen({ navigation }: Props) {
         }
     }, [permission?.granted, scanned, scanLine]);
 
-    const handleBarCodeScanned = ({ data }: { data: string }) => {
-        if (scanned) return;
+    const handleBarCodeScanned = useCallback(({ data }: { data: string }) => {
+        if (scannedRef.current) return;
+        scannedRef.current = true;
         setScanned(true);
         // Navega al resultado del escaneo pasando los datos del QR
         navigation.replace('ScanResult', { qrData: data });
-    };
+    }, [navigation]);
 
     // Colores dinámicos
     const bgColor = isDarkMode ? '#0A0D10' : '#FFFFFF';
@@ -136,8 +143,8 @@ export default function ScannerScreen({ navigation }: Props) {
                 style={StyleSheet.absoluteFill}
                 facing="back"
                 enableTorch={torch}
-                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+                barcodeScannerSettings={barcodeSettings}
+                onBarcodeScanned={handleBarCodeScanned}
             />
 
             {/* Overlay oscuro con ventana de escaneo */}

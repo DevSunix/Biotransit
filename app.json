@@ -32,8 +32,16 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "newArchEnabled": false,
     "plugins": [
       "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "BioTransit usa la cámara para escanear el código QR de la unidad al abordar.",
+          "barcodeScannerEnabled": true
+        }
+      ],
       [
         "expo-image-picker",
         {
