@@ -32,7 +32,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "newArchEnabled": false,
     "plugins": [
       "expo-status-bar",
       [
@@ -43,11 +42,20 @@
         }
       ],
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "BioTransit necesita acceso a tus fotos para que puedas elegir una foto de perfil."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {
