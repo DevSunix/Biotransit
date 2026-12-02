@@ -11,6 +11,7 @@ import {
     updateDoc,
     where,
     DocumentData,
+    QuerySnapshot,
 } from 'firebase/firestore';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
@@ -702,33 +703,22 @@ export async function registerReport(report: NewReport): Promise<string> {
     return referencias[0].id;
 }
 
-export async function getReportsByStudent(matricula: string): Promise<ReportRecord[]> {
-    if (!matricula) return [];
+const REPORT_COLLECTIONS = [
+    BUGS_COLLECTION,
+    DRIVER_REPORTS_COLLECTION,
+    COLLECTIONS.reportes,
+];
 
-    const colecciones = [
-        BUGS_COLLECTION,
-        DRIVER_REPORTS_COLLECTION,
-        COLLECTIONS.reportes,
-    ];
-
-    const snapshots = await Promise.all(
-        colecciones.map((nombre) =>
-            getDocs(
-                query(
-                    collection(db, nombre),
-                    where('matricula', '==', matricula)
-                )
-            )
-        )
-    );
-
+function buildStudentReports(
+    snapshots: ReadonlyMap<string, QuerySnapshot<DocumentData>>
+): ReportRecord[] {
     const vistos = new Set<string>();
     const reportes: ReportRecord[] = [];
 
-    snapshots.forEach((snap, index) => {
+    snapshots.forEach((snap, nombreColeccion) => {
         snap.docs.forEach((d) => {
             const data = d.data();
-            const clave = asString(data.reporteId) || `${colecciones[index]}:${d.id}`;
+            const clave = asString(data.reporteId) || `${nombreColeccion}:${d.id}`;
             if (vistos.has(clave)) return;
             vistos.add(clave);
 
@@ -746,4 +736,69 @@ export async function getReportsByStudent(matricula: string): Promise<ReportReco
     });
 
     return reportes.sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/**
+ * Escucha en tiempo real todos los reportes del alumno. Cada colección se
+ * maneja por separado: si una falla, las demás siguen funcionando.
+ */
+export function subscribeToStudentReports(
+    matricula: string,
+    onUpdate: (reportes: ReportRecord[]) => void
+): () => void {
+    if (!matricula) {
+        onUpdate([]);
+        return () => {};
+    }
+
+    const snapshots = new Map<string, QuerySnapshot<DocumentData>>();
+
+    const unsubscribes = REPORT_COLLECTIONS.map((nombre) =>
+        onSnapshot(
+            query(
+                collection(db, nombre),
+                where('matricula', '==', matricula)
+            ),
+            (snap) => {
+                snapshots.set(nombre, snap);
+                onUpdate(buildStudentReports(snapshots));
+            },
+            (error) => {
+                console.warn(`No se pudieron escuchar reportes en ${nombre}:`, error);
+                snapshots.delete(nombre);
+                onUpdate(buildStudentReports(snapshots));
+            }
+        )
+    );
+
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+}
+
+export async function getReportsByStudent(matricula: string): Promise<ReportRecord[]> {
+    if (!matricula) return [];
+
+    const resultados = await Promise.allSettled(
+        REPORT_COLLECTIONS.map((nombre) =>
+            getDocs(
+                query(
+                    collection(db, nombre),
+                    where('matricula', '==', matricula)
+                )
+            )
+        )
+    );
+
+    const snapshots = new Map<string, QuerySnapshot<DocumentData>>();
+    resultados.forEach((resultado, index) => {
+        if (resultado.status === 'fulfilled') {
+            snapshots.set(REPORT_COLLECTIONS[index], resultado.value);
+        } else {
+            console.warn(
+                `No se pudieron cargar reportes en ${REPORT_COLLECTIONS[index]}:`,
+                resultado.reason
+            );
+        }
+    });
+
+    return buildStudentReports(snapshots);
 }

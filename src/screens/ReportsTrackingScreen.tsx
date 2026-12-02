@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
     View,
     Text,
@@ -11,20 +11,23 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
-import { getReportsByStudent, ReportRecord } from '../services/firestore';
+import {
+    getReportsByStudent,
+    subscribeToStudentReports,
+    ReportRecord,
+} from '../services/firestore';
 import FadeInView from '../components/FadeInView';
 import AppButton from '../components/AppButton';
 
 type Props = NativeStackScreenProps<any, any>;
 
 const statusColor = (estado: string) => {
-    const normalized = estado.toLowerCase();
-    if (normalized.includes('resuel')) return '#22C55E';
-    if (normalized.includes('revis')) return '#3B82F6';
-    return '#F59E0B';
+    const normalized = estado.trim().toLowerCase();
+    if (normalized.includes('resuel')) return '#22C55E'; // Resueltos -> verde
+    if (normalized.includes('proces')) return '#F59E0B'; // En proceso -> ámbar
+    return '#DC2626'; // En lista (y estatus anteriores) -> rojo
 };
 
 export default function ReportsTrackingScreen({ navigation }: Props) {
@@ -56,30 +59,26 @@ export default function ReportsTrackingScreen({ navigation }: Props) {
 
     const matricula = student?.matricula || (userType === 'publico' ? identifier : '') || 'PUBLICO';
 
-    const loadReports = useCallback(async () => {
+    useEffect(() => {
+        setLoading(true);
+        const unsubscribe = subscribeToStudentReports(matricula, (data) => {
+            setReports(data);
+            setLoading(false);
+        });
+        return unsubscribe;
+    }, [matricula]);
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
         try {
             const data = await getReportsByStudent(matricula);
             setReports(data);
         } catch (error) {
-            console.error('Error al cargar reportes:', error);
-            setReports([]);
+            console.error('Error al actualizar reportes:', error);
         } finally {
-            setLoading(false);
             setRefreshing(false);
         }
     }, [matricula]);
-
-    useFocusEffect(
-        useCallback(() => {
-            setLoading(true);
-            loadReports();
-        }, [loadReports])
-    );
-
-    const onRefresh = () => {
-        setRefreshing(true);
-        loadReports();
-    };
 
     const renderReport = ({ item }: { item: ReportRecord }) => (
         <View
