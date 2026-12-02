@@ -13,6 +13,7 @@ import {
     DocumentData,
 } from 'firebase/firestore';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 import { COLLECTIONS, db } from './firebase';
 import { createPasswordRecord, verifyPassword } from './password';
 
@@ -607,11 +608,21 @@ export async function registerAlert(alert: NewAlert): Promise<string> {
 /* Reportes                                                            */
 /* ------------------------------------------------------------------ */
 
+/** Colección global de bugs técnicos de la plataforma. */
+const BUGS_COLLECTION = 'bugs_sistema_global';
+/** Colección global que consume el Dashboard/App de Choferes. */
+const DRIVER_REPORTS_COLLECTION = 'reportes_choferes_global';
+
 export interface NewReport {
     tipo: string;
     descripcion: string;
     matricula: string;
     nombre: string;
+    escuela?: string;
+    correoEscuela?: string;
+    placa?: string;
+    unidad?: string;
+    ruta?: string;
     fecha?: string;
     timestamp?: number;
 }
@@ -627,45 +638,112 @@ export interface ReportRecord {
     timestamp: number;
 }
 
+function isBugReport(tipo: string): boolean {
+    return tipo.trim().toLowerCase().includes('bug');
+}
+
+/**
+ * Enruta el reporte según su categoría:
+ * - Bug: se envía a la plataforma principal (`bugs_sistema_global`).
+ * - Camión/chofer: se envía al dashboard de choferes y a la escuela.
+ *
+ * Mientras el alumno no tenga `correoEscuela`, los reportes de camión se
+ * guardan en la colección escolar actual para no perderlos.
+ */
 export async function registerReport(report: NewReport): Promise<string> {
     const now = new Date();
+    const esBug = isBugReport(report.tipo);
+    const correoEscuela = report.correoEscuela?.trim() || '';
+    const reporteId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-    const docRef = await addDoc(collection(db, COLLECTIONS.reportes), {
+    const base = {
+        reporteId,
         tipo: report.tipo,
         descripcion: report.descripcion,
         matricula: report.matricula,
         nombre: report.nombre,
-        estado: 'Pendiente',
+        escuela: report.escuela ?? '',
+        correoEscuela,
         fecha: report.fecha ?? now.toISOString().slice(0, 10),
+        hora: now.toTimeString().slice(0, 5),
+        estado: 'En lista',
+        resuelta: false,
         timestamp: report.timestamp ?? Date.now(),
-    });
+        origenApp: 'App Usuarios',
+    };
 
-    return docRef.id;
+    if (esBug) {
+        const docRef = await addDoc(collection(db, BUGS_COLLECTION), {
+            ...base,
+            categoria: 'Bug',
+            dispositivo: Platform.OS,
+            pantalla: 'App Móvil',
+        });
+        return docRef.id;
+    }
+
+    const payloadChofer = {
+        ...base,
+        placa: String(report.placa ?? '-').toUpperCase(),
+        unidad: report.unidad ?? '',
+        ruta: report.ruta ?? '-',
+        enviadoAChoferes: true,
+    };
+
+    const escuelaCollection = correoEscuela
+        ? `reportes_${correoEscuela}`
+        : COLLECTIONS.reportes;
+
+    const referencias = await Promise.all([
+        addDoc(collection(db, DRIVER_REPORTS_COLLECTION), payloadChofer),
+        addDoc(collection(db, escuelaCollection), payloadChofer),
+    ]);
+
+    return referencias[0].id;
 }
 
 export async function getReportsByStudent(matricula: string): Promise<ReportRecord[]> {
     if (!matricula) return [];
 
-    const snap = await getDocs(
-        query(
-            collection(db, COLLECTIONS.reportes),
-            where('matricula', '==', matricula)
+    const colecciones = [
+        BUGS_COLLECTION,
+        DRIVER_REPORTS_COLLECTION,
+        COLLECTIONS.reportes,
+    ];
+
+    const snapshots = await Promise.all(
+        colecciones.map((nombre) =>
+            getDocs(
+                query(
+                    collection(db, nombre),
+                    where('matricula', '==', matricula)
+                )
+            )
         )
     );
 
-    return snap.docs
-        .map((d) => {
+    const vistos = new Set<string>();
+    const reportes: ReportRecord[] = [];
+
+    snapshots.forEach((snap, index) => {
+        snap.docs.forEach((d) => {
             const data = d.data();
-            return {
+            const clave = asString(data.reporteId) || `${colecciones[index]}:${d.id}`;
+            if (vistos.has(clave)) return;
+            vistos.add(clave);
+
+            reportes.push({
                 id: d.id,
-                tipo: asString(data.tipo),
+                tipo: asString(data.tipo) || asString(data.categoria) || 'Reporte',
                 descripcion: asString(data.descripcion),
                 matricula: asString(data.matricula),
                 nombre: asString(data.nombre),
-                estado: asString(data.estado) || 'Pendiente',
+                estado: asString(data.estado) || 'En lista',
                 fecha: asString(data.fecha),
                 timestamp: Number(data.timestamp) || 0,
-            };
-        })
-        .sort((a, b) => b.timestamp - a.timestamp);
+            });
+        });
+    });
+
+    return reportes.sort((a, b) => b.timestamp - a.timestamp);
 }
