@@ -709,33 +709,56 @@ const REPORT_COLLECTIONS = [
     COLLECTIONS.reportes,
 ];
 
+/**
+ * Si un mismo reporte existe en varias colecciones, el estado de la colección
+ * escolar es el que administra el panel y debe tener prioridad.
+ */
+const REPORT_COLLECTION_PRIORITY: Record<string, number> = {
+    [COLLECTIONS.reportes]: 0,
+    [DRIVER_REPORTS_COLLECTION]: 1,
+    [BUGS_COLLECTION]: 2,
+};
+
 function buildStudentReports(
     snapshots: ReadonlyMap<string, QuerySnapshot<DocumentData>>
 ): ReportRecord[] {
-    const vistos = new Set<string>();
-    const reportes: ReportRecord[] = [];
+    const porClave = new Map<string, { reporte: ReportRecord; prioridad: number }>();
 
     snapshots.forEach((snap, nombreColeccion) => {
+        const prioridad = REPORT_COLLECTION_PRIORITY[nombreColeccion] ?? 99;
+
         snap.docs.forEach((d) => {
             const data = d.data();
-            const clave = asString(data.reporteId) || `${nombreColeccion}:${d.id}`;
-            if (vistos.has(clave)) return;
-            vistos.add(clave);
+            const reporteId = asString(data.reporteId);
+            const idOrigenEscuela = asString(data.idOrigenEscuela);
+            const clave =
+                idOrigenEscuela ||
+                reporteId ||
+                `${nombreColeccion}:${d.id}`;
+            const existente = porClave.get(clave);
 
-            reportes.push({
-                id: d.id,
-                tipo: asString(data.tipo) || asString(data.categoria) || 'Reporte',
-                descripcion: asString(data.descripcion),
-                matricula: asString(data.matricula),
-                nombre: asString(data.nombre),
-                estado: asString(data.estado) || 'En lista',
-                fecha: asString(data.fecha),
-                timestamp: Number(data.timestamp) || 0,
+            // Conservamos el registro de la colección con mayor prioridad.
+            if (existente && existente.prioridad <= prioridad) return;
+
+            porClave.set(clave, {
+                prioridad,
+                reporte: {
+                    id: d.id,
+                    tipo: asString(data.tipo) || asString(data.categoria) || 'Reporte',
+                    descripcion: asString(data.descripcion),
+                    matricula: asString(data.matricula),
+                    nombre: asString(data.nombre),
+                    estado: asString(data.estado) || 'En lista',
+                    fecha: asString(data.fecha),
+                    timestamp: Number(data.timestamp) || 0,
+                },
             });
         });
     });
 
-    return reportes.sort((a, b) => b.timestamp - a.timestamp);
+    return Array.from(porClave.values())
+        .map((item) => item.reporte)
+        .sort((a, b) => b.timestamp - a.timestamp);
 }
 
 /**

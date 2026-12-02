@@ -30,6 +30,13 @@ const statusColor = (estado: string) => {
     return '#DC2626'; // En lista (y estatus anteriores) -> rojo
 };
 
+const statusLabel = (estado: string) => {
+    const normalized = estado.trim().toLowerCase();
+    if (normalized.includes('resuel')) return 'Resueltos';
+    if (normalized.includes('proces')) return 'En proceso';
+    return 'En lista';
+};
+
 export default function ReportsTrackingScreen({ navigation }: Props) {
     const { isDarkMode, highContrast } = useTheme();
     const { student, userType, identifier } = useUser();
@@ -91,7 +98,7 @@ export default function ReportsTrackingScreen({ navigation }: Props) {
                 <Text style={[styles.reportType, { color: textColor }]}>{item.tipo}</Text>
                 <View style={[styles.statusBadge, { backgroundColor: `${statusColor(item.estado)}22` }]}>
                     <Text style={[styles.statusText, { color: statusColor(item.estado) }]}>
-                        {item.estado}
+                        {statusLabel(item.estado)}
                     </Text>
                 </View>
             </View>
