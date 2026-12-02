@@ -66,6 +66,7 @@ export default function LoginSelectionScreen({ navigation }: Props) {
                         radius={12}
                     />
 
+                    {/* Público General deshabilitado temporalmente.
                     <TouchableOpacity
                         style={[styles.btnPublico, styles.btnPublicoDisabled, { backgroundColor: secondaryBtnBg }]}
                         activeOpacity={1}
@@ -74,6 +75,7 @@ export default function LoginSelectionScreen({ navigation }: Props) {
                         <Text style={[styles.btnPublicoText, styles.btnPublicoTextDisabled]}>Público General</Text>
                         <Text style={styles.comingSoonText}>Próximamente</Text>
                     </TouchableOpacity>
+                    */}
                 </View>
 
             </View>
