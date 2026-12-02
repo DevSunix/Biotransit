@@ -36,6 +36,8 @@ export interface StudentProfile {
     tipoSangre?: string;
     semestre?: string;
     iniciales?: string;
+    /** Nombre de la institución académica del alumno (campo `escuela`). */
+    escuela?: string;
     /** Foto de perfil como data URI (base64) o URL, visible para el panel y la app del chofer. */
     fotoPerfil?: string;
     /** Credenciales: solo se guarda el hash, nunca la contraseña en texto plano. */
@@ -109,6 +111,11 @@ const toStudentProfile = (id: string, data: DocumentData): StudentProfile => ({
     tipoSangre: asString(data.tipoSangre) || undefined,
     semestre: asString(data.semestre) || undefined,
     iniciales: asString(data.iniciales) || undefined,
+    escuela:
+        asString(data.escuela) ||
+        asString(data.Escuela) ||
+        asString(data.institucion) ||
+        undefined,
     fotoPerfil: asString(data.fotoPerfil) || undefined,
     passwordHash: asString(data.passwordHash) || undefined,
     passwordSalt: asString(data.passwordSalt) || undefined,

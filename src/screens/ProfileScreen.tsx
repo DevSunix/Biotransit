@@ -133,6 +133,46 @@ export default function ProfileScreen({ navigation }: Props) {
                             {isStudent ? user?.nombre || 'Estudiante' : 'Público General'}
                         </Text>
 
+                        {/* Institución académica del alumno */}
+                        {isStudent && !!user?.escuela && (
+                            <View
+                                style={[
+                                    styles.schoolBadge,
+                                    isDarkMode && styles.schoolBadgeDark,
+                                    highContrast && {
+                                        backgroundColor: isDarkMode ? '#000000' : '#FFFFFF',
+                                        borderWidth: 2,
+                                        borderColor: iconColor,
+                                    },
+                                ]}
+                            >
+                                <Ionicons
+                                    name="school-outline"
+                                    size={14}
+                                    color={
+                                        highContrast
+                                            ? iconColor
+                                            : isDarkMode
+                                              ? '#7DD3FC'
+                                              : '#0369A1'
+                                    }
+                                />
+                                <Text
+                                    style={[
+                                        styles.schoolText,
+                                        isDarkMode && styles.schoolTextDark,
+                                        highContrast && {
+                                            color: textColor,
+                                            fontWeight: '800',
+                                        },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {user.escuela}
+                                </Text>
+                            </View>
+                        )}
+
                         {/* Badge: Matrícula (estudiante) o CURP (público general) */}
                         <View
                             style={[
@@ -337,6 +377,33 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         textAlign: 'center',
         marginBottom: 12,
+    },
+
+    /* Badge Escuela */
+    schoolBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        maxWidth: '100%',
+        backgroundColor: '#E0F2FE',
+        paddingVertical: 5,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        marginBottom: 8,
+    },
+    schoolBadgeDark: {
+        backgroundColor: '#0C4A6E',
+    },
+    schoolText: {
+        color: '#0369A1',
+        fontSize: 12,
+        fontWeight: '700',
+        flexShrink: 1,
+        textAlign: 'center',
+    },
+    schoolTextDark: {
+        color: '#7DD3FC',
     },
 
     /* Badge Matrícula */
